@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gastos a PDF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Zilla+Slab:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{
+    --paper: #e7e3d8;
+    --paper-2: #ded8c8;
+    --ink: #23293a;
+    --ink-soft: #565f78;
+    --stamp: #a6382c;
+    --stamp-2: #c24a3b;
+    --teal: #3c6e71;
+    --line: #c9c2ac;
+    --white: #f7f5ee;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background: var(--paper);
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(35,41,58,0.06) 1px, transparent 0);
+    background-size: 22px 22px;
+    color: var(--ink);
+    font-family: 'Inter', sans-serif;
+    min-height:100vh;
+  }
+  .wrap{
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+  }
+  header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:20px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:16px;
+  }
+  .stamp-logo{
+    width:64px; height:64px;
+    border: 3px solid var(--stamp);
+    border-radius: 50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transform: rotate(-8deg);
+    flex-shrink:0;
+    position:relative;
+  }
+  .stamp-logo::before{
+    content:'';
+    position:absolute;
+    inset:5px;
+    border:1px solid var(--stamp);
+    border-radius:50%;
+  }
+  .stamp-logo span{
+    font-family:'Zilla Slab', serif;
+    font-weight:700;
+    color: var(--stamp);
+    font-size:11px;
+    letter-spacing:0.5px;
+  }
+  h1{
+    font-family:'Zilla Slab', serif;
+    font-size: 28px;
+    font-weight:700;
+    margin:0;
+    line-height:1.1;
+  }
+  .subtitle{
+    color: var(--ink-soft);
+    font-size: 14px;
+    margin-top:4px;
+  }
+  .card{
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    box-shadow: 3px 3px 0 rgba(35,41,58,0.08);
+  }
+  .controls{
+    padding: 22px;
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 560px){ .controls{grid-template-columns:1fr;} }
+  label{
+    display:block;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-soft);
+    font-weight:600;
+    margin-bottom: 6px;
+  }
+  input[type=text], input[type=number]{
+    width:100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: var(--paper);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  input:focus{ outline: 2px solid var(--teal); outline-offset:1px; }
+  .preview-name{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--stamp);
+    margin-top:10px;
+    grid-column: 1 / -1;
+  }
+  .dropzone{
+    margin: 0 0 24px;
+    padding: 36px 20px;
+    border: 2px dashed var(--line);
+    border-radius: 4px;
+    text-align:center;
+    background: var(--white);
+    cursor:pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .dropzone.drag{
+    border-color: var(--teal);
+    background: #eef4f3;
+  }
+  .dropzone p{ margin: 6px 0; }
+  .dz-title{ font-family:'Zilla Slab', serif; font-size:17px; font-weight:600; }
+  .dz-sub{ font-size:13px; color: var(--ink-soft); }
+  input[type=file]{ display:none; }
+
+  .grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px,1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  .thumb{
+    position:relative;
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow:hidden;
+    aspect-ratio: 3/4;
+    cursor:grab;
+  }
+  .thumb img{
+    width:100%; height:100%; object-fit:cover; display:block;
+  }
+  .thumb .num-badge{
+    position:absolute;
+    top:6px; left:6px;
+    background: var(--stamp);
+    color: var(--white);
+    font-family:'IBM Plex Mono', monospace;
+    font-weight:600;
+    font-size:12px;
+    padding: 3px 7px;
+    border-radius: 2px;
+    transform: rotate(-4deg);
+    box-shadow: 1px 1px 0 rgba(0,0,0,0.15);
+  }
+  .thumb .remove{
+    position:absolute;
+    top:6px; right:6px;
+    width:22px; height:22px;
+    background: rgba(35,41,58,0.75);
+    color:#fff;
+    border:none;
+    border-radius: 50%;
+    cursor:pointer;
+    font-size: 14px;
+    line-height:1;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .thumb .remove:hover{ background: var(--stamp); }
+  .empty-hint{
+    color: var(--ink-soft);
+    font-size: 14px;
+    text-align:center;
+    padding: 20px 0;
+  }
+
+  .actions{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    flex-wrap: wrap;
+  }
+  button.primary{
+    background: var(--ink);
+    color: var(--white);
+    border:none;
+    padding: 13px 26px;
+    font-family:'Zilla Slab', serif;
+    font-weight:600;
+    font-size: 16px;
+    border-radius: 3px;
+    cursor:pointer;
+    transition: background .15s;
+  }
+  button.primary:hover{ background: #333c53; }
+  button.primary:disabled{ background: #a7a9b3; cursor:not-allowed; }
+  button.ghost{
+    background: transparent;
+    border: 1px solid var(--line);
+    padding: 12px 20px;
+    border-radius: 3px;
+    cursor:pointer;
+    font-family:'Inter', sans-serif;
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+  button.ghost:hover{ border-color: var(--ink-soft); color: var(--ink); }
+  .status{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--teal);
+  }
+  .count-pill{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    color: var(--ink-soft);
+  }
+  footer{
+    margin-top: 40px;
+    font-size: 12px;
+    color: var(--ink-soft);
+    text-align:center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="stamp-logo"><span>PDF</span></div>
+      <div>
+        <h1>Gastos a PDF</h1>
+        <div class="subtitle">Convierte tickets y facturas fotografiados en PDFs numerados para tu asesoría</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="card controls">
+    <div>
+      <label for="mes">Etiqueta del periodo</label>
+      <input type="text" id="mes" value="07 JULIO">
+    </div>
+    <div>
+      <label for="inicio">Número inicial</label>
+      <input type="number" id="inicio" value="1" min="1">
+    </div>
+    <div class="preview-name">Ejemplo: <span id="ejemplo">GASTO - 07 JULIO - 01.pdf</span></div>
+  </div>
+
+  <div class="dropzone" id="dropzone">
+    <p class="dz-title">Suelta aquí tus fotos, o toca para elegir</p>
+    <p class="dz-sub">JPG, PNG o HEIC · se pueden seleccionar varias a la vez</p>
+    <input type="file" id="fileInput" accept="image/*" multiple>
+  </div>
+
+  <div id="grid" class="grid"></div>
+  <p id="emptyHint" class="empty-hint">Todavía no has añadido ninguna foto.</p>
+
+  <div class="card" style="padding:20px;">
+    <div class="actions">
+      <button class="primary" id="generateBtn" disabled>Generar y descargar PDFs (.zip)</button>
+      <button class="ghost" id="clearBtn">Vaciar todo</button>
+      <span class="count-pill" id="countPill">0 fotos</span>
+      <span class="status" id="statusMsg"></span>
+    </div>
+  </div>
+
+  <footer>
+    Todo el proceso ocurre en tu navegador: las fotos no se suben a ningún servidor.
+  </footer>
+</div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const grid = document.getElementById('grid');
+const emptyHint = document.getElementById('emptyHint');
+const generateBtn = document.getElementById('generateBtn');
+const clearBtn = document.getElementById('clearBtn');
+const countPill = document.getElementById('countPill');
+const statusMsg = document.getElementById('statusMsg');
+const mesInput = document.getElementById('mes');
+const inicioInput = document.getElementById('inicio');
+const ejemplo = document.getElementById('ejemplo');
+
+let items = []; // { id, file, url }
+let dragSrcIndex = null;
+
+function pad(n){ return String(n).padStart(2,'0'); }
+
+function currentName(index){
+  const mes = mesInput.value.trim() || 'MES';
+  const start = parseInt(inicioInput.value,10) || 1;
+  const num = start + index;
+  return `GASTO - ${mes} - ${pad(num)}`;
+}
+
+function updateExample(){
+  ejemplo.textContent = currentName(0) + '.pdf';
+}
+
+function updateAll(){
+  render();
+  updateExample();
+  countPill.textContent = items.length + (items.length === 1 ? ' foto' : ' fotos');
+  generateBtn.disabled = items.length === 0;
+  emptyHint.style.display = items.length === 0 ? 'block' : 'none';
+}
+
+function render(){
+  grid.innerHTML = '';
+  items.forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = 'thumb';
+    div.draggable = true;
+    div.dataset.index = i;
+
+    const img = document.createElement('img');
+    img.src = item.url;
+    div.appendChild(img);
+
+    const badge = document.createElement('div');
+    badge.className = 'num-badge';
+    badge.textContent = pad((parseInt(inicioInput.value,10)||1) + i);
+    div.appendChild(badge);
+
+    const rm = document.createElement('button');
+    rm.className = 'remove';
+    rm.innerHTML = '&times;';
+    rm.title = 'Quitar';
+    rm.onclick = (e) => { e.stopPropagation(); removeItem(i); };
+    div.appendChild(rm);
+
+    div.addEventListener('dragstart', () => { dragSrcIndex = i; div.style.opacity = '0.4'; });
+    div.addEventListener('dragend', () => { div.style.opacity = '1'; });
+    div.addEventListener('dragover', (e) => e.preventDefault());
+    div.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const targetIndex = i;
+      if (dragSrcIndex === null || dragSrcIndex === targetIndex) return;
+      const moved = items.splice(dragSrcIndex, 1)[0];
+      items.splice(targetIndex, 0, moved);
+      dragSrcIndex = null;
+      updateAll();
+    });
+
+    grid.appendChild(div);
+  });
+}
+
+function removeItem(i){
+  URL.revokeObjectURL(items[i].url);
+  items.splice(i,1);
+  updateAll();
+}
+
+function addFiles(fileList){
+  const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+  files.forEach(f => {
+    items.push({ id: crypto.randomUUID(), file: f, url: URL.createObjectURL(f) });
+  });
+  updateAll();
+}
+
+dropzone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
+
+['dragenter','dragover'].forEach(evt => {
+  dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.add('drag'); });
+});
+['dragleave','drop'].forEach(evt => {
+  dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.remove('drag'); });
+});
+dropzone.addEventListener('drop', (e) => {
+  if (e.dataTransfer.files && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+});
+
+mesInput.addEventListener('input', updateAll);
+inicioInput.addEventListener('input', updateAll);
+
+clearBtn.addEventListener('click', () => {
+  items.forEach(i => URL.revokeObjectURL(i.url));
+  items = [];
+  updateAll();
+  statusMsg.textContent = '';
+});
+
+function loadImage(url){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+async function imageToPdfBlob(item){
+  const img = await loadImage(item.url);
+  const { jsPDF } = window.jspdf;
+
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const orientation = w > h ? 'landscape' : 'portrait';
+
+  const pdf = new jsPDF({ orientation, unit: 'mm', format: 'a4' });
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+
+  const margin = 8;
+  const maxW = pageW - margin*2;
+  const maxH = pageH - margin*2;
+  const scale = Math.min(maxW / w, maxH / h);
+  const drawW = w * scale;
+  const drawH = h * scale;
+  const x = (pageW - drawW) / 2;
+  const y = (pageH - drawH) / 2;
+
+  let format = 'JPEG';
+  if (item.file.type === 'image/png') format = 'PNG';
+
+  pdf.addImage(img, format, x, y, drawW, drawH, undefined, 'FAST');
+  return pdf.output('blob');
+}
+
+generateBtn.addEventListener('click', async () => {
+  if (items.length === 0) return;
+  generateBtn.disabled = true;
+  const zip = new JSZip();
+  statusMsg.textContent = 'Generando 0 / ' + items.length + '...';
+
+  try {
+    for (let i = 0; i < items.length; i++) {
+      const name = currentName(i) + '.pdf';
+      const blob = await imageToPdfBlob(items[i]);
+      zip.file(name, blob);
+      statusMsg.textContent = `Generando ${i+1} / ${items.length}...`;
+    }
+
+    statusMsg.textContent = 'Comprimiendo...';
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    const mes = (mesInput.value.trim() || 'MES').replace(/[^A-Za-z0-9 _-]/g,'');
+    const zipName = `GASTOS - ${mes}.zip`;
+
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(zipBlob);
+    a.download = zipName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    statusMsg.textContent = `Listo: ${items.length} PDFs descargados en ${zipName}`;
+  } catch (err) {
+    console.error(err);
+    statusMsg.textContent = 'Hubo un error generando los PDFs.';
+  } finally {
+    generateBtn.disabled = items.length === 0;
+  }
+});
+
+updateAll();
+</script>
+</body>
+</html>
